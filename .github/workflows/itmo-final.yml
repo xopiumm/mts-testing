@@ -1,0 +1,47 @@
+name: ITMO final
+run-name: ITMO final (${{ (inputs.failure || startsWith(github.ref, 'refs/tags/itmo-final-failure-')) && 'failure' || 'full' }})
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'itmo-final/starter/**'
+      - '.github/workflows/itmo-final.yml'
+    tags:
+      - 'itmo-final-failure-*'
+  workflow_dispatch:
+    inputs:
+      failure:
+        description: Run the controlled failing test
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: itmo-final/starter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Chromium
+        run: mvn -B -ntp test-compile exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.args="install --with-deps chromium"
+      - name: Run checks
+        env:
+          CHECK_MODE: ${{ (inputs.failure || startsWith(github.ref, 'refs/tags/itmo-final-failure-')) && 'failure' || 'full' }}
+        run: java tools/RunChecks.java "$CHECK_MODE"
+      - name: Save results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: itmo-final-results
+          path: itmo-final/starter/artifacts/
+          retention-days: 14
